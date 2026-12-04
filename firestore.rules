@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'edusculptor@gmail.com'
+          && request.auth.token.email_verified == true
+        )
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidContactSubmission(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'phone', 'message', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'fullName', 'email', 'phone', 'businessName',
+          'message', 'status', 'adminNotes', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128
+        && (!isSignedIn() || isAdmin() || data.userId == request.auth.uid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 32
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && data.message is string && data.message.size() >= 4 && data.message.size() <= 2000
+        && (!('status' in data) || data.status in ['new', 'in_progress', 'resolved'])
+        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 500));
+    }
+
+    function isValidCustomCardConfig(data) {
+      return data.keys().hasAll([
+        'userId', 'productTitle', 'formFactor', 'materialType',
+        'businessName', 'businessCategory', 'googleReviewLink',
+        'headerColorCode', 'baseColorCode', 'languageCode',
+        'unitPriceInr', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'productTitle', 'sku', 'formFactor',
+          'materialType', 'finishId', 'businessName', 'businessCategory',
+          'googleReviewLink', 'headerColorCode', 'baseColorCode',
+          'languageCode', 'languageLabel', 'packLabel', 'packQuantity',
+          'unitPriceInr', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128
+        && (!isSignedIn() || isAdmin() || data.userId == request.auth.uid)
+        && data.productTitle is string && data.productTitle.size() <= 160
+        && data.formFactor in ['card', 'stand', 'combo']
+        && data.materialType is string && data.materialType.size() <= 120
+        && data.businessName is string && data.businessName.size() <= 120
+        && data.businessCategory is string && data.businessCategory.size() <= 120
+        && data.googleReviewLink is string && data.googleReviewLink.size() <= 300
+        && data.headerColorCode is string && data.headerColorCode.size() <= 16
+        && data.baseColorCode is string && data.baseColorCode.size() <= 16
+        && data.languageCode is string && data.languageCode.size() <= 16
+        && data.unitPriceInr is number && data.unitPriceInr >= 0
+        && data.createdAt == request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'userId', 'customerName', 'customerEmail',
+        'customerPhone', 'shippingAddress', 'paymentMethod',
+        'currency', 'totalInr', 'status', 'items', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'orderNumber', 'userId', 'customerName', 'customerEmail',
+          'customerPhone', 'shippingAddress', 'paymentMethod', 'currency',
+          'subtotalInr', 'discountInr', 'shippingInr', 'totalInr',
+          'status', 'items', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128
+        && (!isSignedIn() || isAdmin() || data.userId == request.auth.uid)
+        && data.orderNumber is string && data.orderNumber.size() <= 32
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 32
+        && data.shippingAddress is string && data.shippingAddress.size() >= 4 && data.shippingAddress.size() <= 400
+        && data.paymentMethod in ['card', 'cod']
+        && data.currency == 'INR'
+        && data.totalInr is number && data.totalInr >= 0
+        && data.status is string && data.status.size() <= 64
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll(['userId', 'author', 'business', 'quote', 'rating', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'author', 'role', 'business', 'quote',
+          'hardwareUsed', 'metric', 'rating', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128
+        && (!isSignedIn() || isAdmin() || data.userId == request.auth.uid)
+        && data.author is string && data.author.size() >= 2 && data.author.size() <= 120
+        && (!('role' in data) || (data.role is string && data.role.size() <= 80))
+        && data.business is string && data.business.size() >= 2 && data.business.size() <= 120
+        && data.quote is string && data.quote.size() >= 8 && data.quote.size() <= 800
+        && (!('hardwareUsed' in data) || (data.hardwareUsed is string && data.hardwareUsed.size() <= 80))
+        && (!('metric' in data) || (data.metric is string && data.metric.size() <= 80))
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.createdAt == request.time;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['sku', 'name', 'category', 'price', 'formFactor', 'defaultFinish', 'active'])
+        && data.keys().hasOnly([
+          'sku', 'name', 'category', 'tagline', 'price', 'material',
+          'chipSpec', 'image', 'formFactor', 'defaultFinish',
+          'defaultHeaderColor', 'defaultBodyColor', 'badge', 'active', 'updatedAt'
+        ])
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.category in ['NFC Cards', 'Counter Stands', 'Bundles']
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 400))
+        && data.price is number && data.price >= 0
+        && (!('material' in data) || (data.material is string && data.material.size() <= 120))
+        && (!('chipSpec' in data) || (data.chipSpec is string && data.chipSpec.size() <= 120))
+        && (!('image' in data) || (data.image is string && data.image.size() <= 300))
+        && data.formFactor in ['card', 'stand', 'combo']
+        && data.defaultFinish is string && data.defaultFinish.size() <= 32
+        && (!('defaultHeaderColor' in data) || (data.defaultHeaderColor is string && data.defaultHeaderColor.size() <= 16))
+        && (!('defaultBodyColor' in data) || (data.defaultBodyColor is string && data.defaultBodyColor.size() <= 16))
+        && (!('badge' in data) || (data.badge is string && data.badge.size() <= 40))
+        && data.active is bool;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /contactSubmissions/{submissionId} {
+      allow create: if isValidId(submissionId)
+        && isValidContactSubmission(incoming())
+        && incoming().createdAt == request.time;
+      allow get: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        && isValidContactSubmission(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes']);
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    match /customCardConfigs/{configId} {
+      allow create: if isValidId(configId) && isValidCustomCardConfig(incoming());
+      allow get: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /orders/{orderId} {
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == request.time;
+      allow get: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get, list: if true;
+      allow create: if isValidId(testimonialId) && isValidTestimonial(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(testimonialId);
+    }
+
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+  }
+}

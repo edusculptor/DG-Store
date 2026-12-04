@@ -1,0 +1,6 @@
+{
+  "name": "DG Store",
+  "description": "DG Store — 3D Interactive Marketplace for Custom Google Review NFC Cards & Contactless Counter Stands.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
